@@ -7,7 +7,7 @@ Die Basisversion konzentriert sich auf Ein/Aus, getrennte Pflegeprogramme, Autos
 ## Funktionen
 
 - Ein/Aus über Home Assistant (`AN:01` / `AN:02`)
-- **Echter Powerstatus** über `HZ:`-Feld 7, Bit 0 (Polling alle 2 s) statt optimistischem Schalter
+- **Echter Powerstatus** über das `HZ:`-Feld-0-Muster (Polling alle 2 s) statt optimistischem Schalter
 - Heizdiagnose: Rohwerte der Kaffee-/Milchheizung und Trend-Binärsensor „Jura Heizt“
 - Fünf getrennte Pflegeprogramme: Spülen, Milchsystem spülen, Ausschaltspülung, Reinigen, Entkalken
 - Status: Auffangschale, Wassertank, Spül-/Pflegeanforderung, Heizt, Bereit
@@ -34,9 +34,9 @@ Die Komponente fragt alle 2 Sekunden `HZ:` ab. Auf der Z5 ist das erste HZ-Feld 
 | --- | --- | --- |
 | aus/Standby | `110001100000` | `0x42` |
 | an, bereit | `110000100000` | `0x41` |
-| an, Spülung nötig | `010101110000` | `0x43` |
+| an, Spülung nötig | `010101110000` | `0x42`/`0x43` |
 
-Power wird aus **HZ-Feld 7, Bit 0** gelesen: `0` = aus/Standby, `1` = an. Feld 7 Bit 1 zeigt die Spül-/Pflegeanforderung. Feld 0 Bit 6 ist **nicht** der Powerstatus; es ist auch bei „an, Spülung nötig“ gesetzt.
+Power wird aus dem Muster von **HZ-Feld 0** gelesen: Nur Standby hat die Bits 0, 1, 5 und 6 gesetzt (`0xC60`). Bereitschaft (`0xC20`) und „an, Spülung nötig“ (`0x570`) sind an. Feld 7 ist nur Diagnose; Bit 1 zeigt die Spül-/Pflegeanforderung. Feld 0 Bit 6 allein ist **nicht** der Powerstatus.
 
 Nach einem Power-Befehl gibt es eine Schonfrist: Nach `AN:01` wird ein noch gemeldetes „aus“ bis zu 20 s ignoriert, nach `AN:02` ein noch gemeldetes „an“ bis zu 30 s. Das verhindert ein kurzes Zurückspringen des Schalters, besonders beim Ausschalten mit vorheriger Spülung.
 
@@ -123,7 +123,7 @@ Nicht ausgewertet, weil nicht bestätigt: `A`-Bit2, `B`-Bit3, `B`-Bit6, `C`. `B`
 ## Grenzen
 
 - Bohnen- und Filtermeldungen sind nicht lesbar; es werden keine geratenen Werte angezeigt.
-- Der Powerstatus über HZ-Feld 7, Bit 0 ist an der Z5 noch mit einem sauberen Ein/Aus-Test zu bestätigen.
+- Der Powerstatus über HZ-Feld 0 ist an der Z5 für Standby, Bereitschaft und „Spülung nötig“ beobachtet; ein sauberer Aus-Test nach dem Flashen steht noch aus.
 - Die Heiz-Rohwerte sind ADC-Werte, keine °C; die Skalierung ist nicht vermessen.
 - Ohne HZ-Antwort bleibt der Schalter beim zuletzt gesendeten Zustand.
 - Die `FA`-Codes für Pflegeprogramme können je nach Z5-Firmware/Modell abweichen.
@@ -162,6 +162,6 @@ Die J6-Version nutzt einen „Optimistic / Assumed State“-Template-Switch, da 
 - Ursprüngliches Projekt: [ryanalden/esphome-jura-component](https://github.com/ryanalden/esphome-jura-component)
 - Dieses Fork-Repository: [Henrik-Aalto/esphome-jura-component](https://github.com/Henrik-Aalto/esphome-jura-component)
 - Protokoll-Infos: [hn/jura-coffee-machine](https://github.com/hn/jura-coffee-machine) sowie die Diskussionen im Home-Assistant-Forum.
-- `HZ:`-Power-Bit: eigene Messungen an der Z5 (Feld 7, Bit 0); sauberer Ein/Aus-Gegentest steht noch aus.
+- `HZ:`-Powerstatus: eigene Messungen an der Z5 (Feld 0, Standby-Muster `0xC60`); sauberer Aus-Test nach dem Flashen steht noch aus.
 - Heizdaten: `HZ:`-Felder 4 und 5 gemäß juramote-/J6-Protokolldokumentation.
 - Modellabhängige `FA`-Codes: J6/J5-Referenzen aus [ryanalden/esphome-jura-component](https://github.com/ryanalden/esphome-jura-component) und Berichte zu F9/J5.

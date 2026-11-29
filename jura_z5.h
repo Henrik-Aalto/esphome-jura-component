@@ -407,11 +407,12 @@ class JuraZ5 : public uart::UARTDevice {
     const unsigned long value = std::strtoul(f0.c_str(), nullptr, 2);
     const uint16_t state = static_cast<uint16_t>(value & 0x0FFFu);
 
-    // f7-Bit0 ist auf der Z5 das Power-Bit: aus = 0x42, an = 0x41/0x43.
-    // f7-Bit1 signalisiert die Spül-/Pflegeanforderung.
+    // f7 ist nur Diagnose (Spül-/Pflegeanforderung). Power steckt im
+    // f0-Muster: Standby/Aus = 0xC60 (Bits 0,1,5,6), Bereitschaft = 0xC20,
+    // an mit Spülung = 0x570. Nur 0xC60 hat alle vier Standby-Bits.
     const unsigned long state7 = have_f7 ? std::strtoul(f7.c_str(), nullptr, 16) : 0;
-    const bool on = have_f7 ? ((state7 & 0x0001u) != 0)
-                            : ((state & 0x0040u) == 0);
+    const bool standby = (state & 0x0C60u) == 0x0C60u;
+    const bool on = !standby;
 
     if (have_f4) {
       const float v = static_cast<float>(std::strtoul(f4.c_str(), nullptr, 16));
@@ -467,7 +468,7 @@ class JuraZ5 : public uart::UARTDevice {
     const uint8_t b = static_cast<uint8_t>(
         std::strtol(response_.substr(5, 2).c_str(), nullptr, 16));
 
-    // Die Z5 liefert ein drittes Eingangsbyte C,
+    // Neuere Modelle (u. a. Z5) liefern ein drittes Eingangsbyte C,
     // das bisher nicht ausgewertet wurde.
     const std::string payload = response_.substr(3);
     const bool has_c = payload.size() >= 6;
