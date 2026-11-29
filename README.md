@@ -1,6 +1,8 @@
-# Jura Z2 – ESPHome-Komponente mit WebUI
+# Jura Z5 – ESPHome-Komponente mit WebUI
 
-Diese Version baut auf [Henrik-Aalto/esphome-jura-component](https://github.com/Henrik-Aalto/esphome-jura-component) auf (ursprünglich von [ryanalden](https://github.com/ryanalden/esphome-jura-component)) und ist auf die **Jura Z2** mit ESP8266/D1 mini zugeschnitten.
+Diese Version baut auf [Henrik-Aalto/esphome-jura-component](https://github.com/Henrik-Aalto/esphome-jura-component) auf (ursprünglich von [ryanalden](https://github.com/ryanalden/esphome-jura-component)) und ist auf die **Jura Z5** mit ESP8266/D1 mini zugeschnitten.
+
+> **Hinweis:** Dies ist die ältere Vollversion. Der aktuelle, schlankere Stand liegt im Branch `z5-basic`. Die `FA`-Codes für Bezüge und Pflege sind für die Z5 nicht bestätigt und stammen aus der bisherigen Konfiguration.
 
 ## Funktionen
 
@@ -17,7 +19,7 @@ Die Maschine schaltet sich selbst ab. Steht dann ein Glas unter dem linken Ausla
 
 ## Befehle
 
-Die `FA`-Codes sind **modellabhängig**. Die Defaults unten stammen aus der bisherigen Z2-Konfiguration. Beim ersten Test bitte prüfen und bei Bedarf die Substitutions in `jura_z2.yaml` anpassen.
+Die `FA`-Codes sind **modellabhängig**. Die Defaults unten stammen aus der bisherigen Z5-Konfiguration. Beim ersten Test bitte prüfen und bei Bedarf die Substitutions in `jura_z5.yaml` anpassen.
 
 | Funktion | Substitution | Default | Hinweis |
 | --- | --- | --- | --- |
@@ -44,7 +46,7 @@ Jura Serviceport          D1 mini
    5V  ────────────────── 5V
 ```
 
-Die Pins sind in `jura_z2.yaml` über `jura_tx_pin` / `jura_rx_pin` konfigurierbar.
+Die Pins sind in `jura_z5.yaml` über `jura_tx_pin` / `jura_rx_pin` konfigurierbar.
 
 ## Installation
 
@@ -54,7 +56,7 @@ Die Pins sind in `jura_z2.yaml` über `jura_tx_pin` / `jura_rx_pin` konfigurierb
    ```
 2. Kompilieren und flashen:
    ```bash
-   esphome run jura_z2.yaml
+   esphome run jura_z5.yaml
    ```
 3. In Home Assistant über die ESPHome-Integration hinzufügen.
 
@@ -74,7 +76,7 @@ Die Seite zeigt:
 
 ## Verifizierte Statusbits
 
-Per Trigger-Test an einer Z2 bestätigt:
+Per Trigger-Test an einer Z5 bestätigt:
 
 | Bit | Bedeutung |
 | --- | --- |
@@ -90,7 +92,7 @@ Nicht ausgewertet, weil nicht bestätigt: `A`-Bit2, `B`-Bit3, `B`-Bit6, `C`. `B`
 - Bohnen- und Filtermeldungen sind nicht lesbar; es werden keine geratenen Werte angezeigt.
 - Es gibt keinen echten Power-Rückkanal. Der Schalter ist **optimistisch**: `AN:01`/`AN:02` werden gesendet, der Zustand wird lokal geführt.
 - Standby bzw. „Display aus“ ist nicht erkennbar.
-- Die `FA`-Codes für Bezüge können je nach Z2-Firmware/Modell abweichen.
+- Die `FA`-Codes für Bezüge können je nach Z5-Firmware/Modell abweichen.
 - Kein automatisches Spülen (siehe oben).
 
 ## Legacy: Jura Impressa J6
@@ -124,4 +126,4 @@ Die J6-Version nutzt einen „Optimistic / Assumed State“-Template-Switch, da 
 - Ursprüngliches Projekt: [ryanalden/esphome-jura-component](https://github.com/ryanalden/esphome-jura-component)
 - Dieses Fork-Repository: [Henrik-Aalto/esphome-jura-component](https://github.com/Henrik-Aalto/esphome-jura-component)
 - Protokoll-Infos: [hn/jura-coffee-machine](https://github.com/hn/jura-coffee-machine) sowie die Diskussionen im Home-Assistant-Forum.
-- Modellabhängige `FA`-Codes: eigene Tests an der Z2 sowie Berichte zu F9/J5.
+- Modellabhängige `FA`-Codes: eigene Tests an der Z5 sowie Berichte zu F9/J5.

@@ -1,6 +1,6 @@
 substitutions:
   devicename: jura-coffee
-  friendly_name: Jura Z2
+  friendly_name: Jura Z5
   device_description: Kaffeemaschine · Küche
   jura_tx_pin: GPIO14
   jura_rx_pin: GPIO2
@@ -20,12 +20,12 @@ esphome:
   friendly_name: ${friendly_name}
   comment: ${device_description}
   includes:
-    - jura_z2.h
+    - jura_z5.h
   on_boot:
     priority: -100
     then:
       - lambda: |-
-          g_jura = new esphome::jura_z2::JuraZ2(id(uart_bus));
+          g_jura = new esphome::jura_z5::JuraZ5(id(uart_bus));
           g_jura->set_espresso(id(num_single_espresso));
           g_jura->set_double_espresso(id(num_double_espresso));
           g_jura->set_coffee(id(num_coffee));

@@ -15,13 +15,13 @@
 #include <vector>
 
 namespace esphome {
-namespace jura_z2 {
+namespace jura_z5 {
 
-static const char *const TAG = "jura_z2";
+static const char *const TAG = "jura_z5";
 
-class JuraZ2 : public uart::UARTDevice {
+class JuraZ5 : public uart::UARTDevice {
  public:
-  explicit JuraZ2(uart::UARTComponent *parent) : uart::UARTDevice(parent) {}
+  explicit JuraZ5(uart::UARTComponent *parent) : uart::UARTDevice(parent) {}
 
   void set_espresso(sensor::Sensor *s) { espresso_ = s; }
   void set_double_espresso(sensor::Sensor *s) { double_espresso_ = s; }
@@ -400,7 +400,7 @@ class JuraZ2 : public uart::UARTDevice {
     const uint8_t b = static_cast<uint8_t>(
         std::strtol(response_.substr(5, 2).c_str(), nullptr, 16));
 
-    // Neuere Modelle (u. a. Z2) liefern ein drittes Eingangsbyte C,
+    // Neuere Modelle (u. a. Z5) liefern ein drittes Eingangsbyte C,
     // das bisher nicht ausgewertet wurde.
     const std::string payload = response_.substr(3);
     const bool has_c = payload.size() >= 6;
@@ -513,7 +513,7 @@ class JuraZ2 : public uart::UARTDevice {
   bool ic_bits_initialized_{false};
 };
 
-}  // namespace jura_z2
+}  // namespace jura_z5
 }  // namespace esphome
 
-esphome::jura_z2::JuraZ2 *g_jura = nullptr;
+esphome::jura_z5::JuraZ5 *g_jura = nullptr;
