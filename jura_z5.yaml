@@ -1,37 +1,41 @@
 substitutions:
   devicename: jura-coffee
-  friendly_name: Jura Z2
+  friendly_name: Jura Z5
   device_description: Kaffeemaschine · Küche
   jura_tx_pin: GPIO14
   jura_rx_pin: GPIO2
 
-  # Befehle: modellabhängig. Bei Bedarf hier anpassen.
-  cmd_power_on: "AN:01"
-  cmd_power_off: "AN:02"      # aus ohne Spülen; FA:01 = aus inkl. Spülen
-  cmd_rinse: "FA:02"          # Spülen
-  cmd_milk_rinse: "FA:0C"     # Milchsystem spülen / Milchreinigung
-  cmd_off_rinse: "FA:0E"      # Ausschaltspülung
-  cmd_clean: "FA:0D"          # Reinigen
-  cmd_descale: "FA:1F"        # Entkalken
+  # Z5 (Generation 5): FA-Codes sind noch nicht vollstaendig bestaetigt.
+  cmd_power_on: "AN:01"       # Weckwirkung aus Standby unbest.
+  cmd_power_off: "AN:02"      # aus ohne Spuelen; FA:01 = aus inkl. Spuelen
+  cmd_rinse: "FA:02"          # J5: Spuelen; Z5 unbest.
+  cmd_milk_rinse: "FA:0C"     # J5: Pflege; Z5 unbest.
+  cmd_off_rinse: "FA:0E"      # J6: Menue; Z5 unbest.
+  cmd_clean: "FA:0D"          # J6: Menue; Z5 unbest.
+  cmd_descale: "FA:1F"        # Z5 unbest.
 
 esphome:
   name: ${devicename}
   friendly_name: ${friendly_name}
   comment: ${device_description}
   includes:
-    - jura_z2.h
+    - jura_z5.h
   on_boot:
     priority: -100
     then:
       - lambda: |-
-          g_jura = new esphome::jura_z2::JuraZ2(id(uart_bus));
+          g_jura = new esphome::jura_z5::JuraZ5(id(uart_bus));
           g_jura->set_tray_sensor(id(tray_status));
           g_jura->set_tank_sensor(id(tank_status));
           g_jura->set_status_sensor(id(jura_status));
           g_jura->set_state_raw_sensor(id(jura_state_raw));
           g_jura->set_firmware_sensor(id(jura_firmware));
           g_jura->set_ic_bits_sensor(id(jura_ic_bits));
+          g_jura->set_hz_fields_sensor(id(jura_hz_fields));
           g_jura->set_event_sensor(id(jura_last_event));
+          g_jura->set_coffee_heater_sensor(id(jura_coffee_heater));
+          g_jura->set_milk_heater_sensor(id(jura_milk_heater));
+          g_jura->set_heating_sensor(id(jura_heating));
           g_jura->set_power_switch(id(jura_on_off_switch));
           g_jura->queue_firmware_read();
 
@@ -70,6 +74,25 @@ uart:
   rx_pin: ${jura_rx_pin}
   baud_rate: 9600
   rx_buffer_size: 512
+
+sensor:
+  - platform: template
+    id: jura_coffee_heater
+    name: "Jura Kaffee-Heizer Rohwert"
+    icon: "mdi:thermometer"
+    unit_of_measurement: "ADC"
+    accuracy_decimals: 0
+    state_class: measurement
+    update_interval: never
+
+  - platform: template
+    id: jura_milk_heater
+    name: "Jura Milch-Heizer Rohwert"
+    icon: "mdi:thermometer"
+    unit_of_measurement: "ADC"
+    accuracy_decimals: 0
+    state_class: measurement
+    update_interval: never
 
 text_sensor:
   - platform: version
@@ -115,6 +138,13 @@ text_sensor:
     update_interval: never
 
   - platform: template
+    id: jura_hz_fields
+    name: "Jura HZ-Felder"
+    icon: "mdi:code-braces"
+    entity_category: diagnostic
+    update_interval: never
+
+  - platform: template
     id: jura_last_event
     name: "Jura Ereignis"
     icon: "mdi:script-text-outline"
@@ -140,6 +170,11 @@ text:
 binary_sensor:
   - platform: status
     name: "${friendly_name} Status"
+
+  - platform: template
+    id: jura_heating
+    name: "Jura Heizt"
+    icon: "mdi:fire"
 
 switch:
   - platform: template

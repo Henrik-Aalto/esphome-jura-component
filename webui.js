@@ -62,7 +62,7 @@
   }
 
   function meta() {
-    document.title = "Jura Z2";
+    document.title = "Jura Z5";
     let theme = document.querySelector('meta[name="theme-color"]');
     if (!theme) {
       theme = document.createElement("meta");
@@ -188,7 +188,7 @@
       '<header class="jura-hero">' +
       '<div class="jura-brand">' +
       '<div class="jura-logo">' + icon("logo") + "</div>" +
-      '<div><h1>Jura Z2</h1><p id="jura-subtitle">Kaffeemaschine · Küche</p></div>' +
+      '<div><h1>Jura Z5</h1><p id="jura-subtitle">Kaffeemaschine · Küche</p></div>' +
       "</div>" +
       '<div class="jura-hero-actions">' +
       '<button type="button" id="jura-power" class="jura-power" title="Ein/Aus">' +

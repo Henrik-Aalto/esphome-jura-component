@@ -6,20 +6,23 @@
 #include "esphome/components/uart/uart.h"
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "esphome/components/switch/switch.h"
+#include "esphome/components/sensor/sensor.h"
+#include "esphome/components/binary_sensor/binary_sensor.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <deque>
 #include <string>
 
 namespace esphome {
-namespace jura_z2 {
+namespace jura_z5 {
 
-static const char *const TAG = "jura_z2";
+static const char *const TAG = "jura_z5";
 
-class JuraZ2 : public uart::UARTDevice {
+class JuraZ5 : public uart::UARTDevice {
  public:
-  explicit JuraZ2(uart::UARTComponent *parent) : uart::UARTDevice(parent) {}
+  explicit JuraZ5(uart::UARTComponent *parent) : uart::UARTDevice(parent) {}
 
   void set_tray_sensor(text_sensor::TextSensor *s) { tray_ = s; }
   void set_tank_sensor(text_sensor::TextSensor *s) { tank_ = s; }
@@ -27,6 +30,10 @@ class JuraZ2 : public uart::UARTDevice {
   void set_state_raw_sensor(text_sensor::TextSensor *s) { state_raw_ = s; }
   void set_firmware_sensor(text_sensor::TextSensor *s) { firmware_ = s; }
   void set_ic_bits_sensor(text_sensor::TextSensor *s) { ic_bits_ = s; }
+  void set_hz_fields_sensor(text_sensor::TextSensor *s) { hz_fields_ = s; }
+  void set_coffee_heater_sensor(sensor::Sensor *s) { coffee_heater_ = s; }
+  void set_milk_heater_sensor(sensor::Sensor *s) { milk_heater_ = s; }
+  void set_heating_sensor(binary_sensor::BinarySensor *s) { heating_sensor_ = s; }
 
   void set_power_switch(switch_::Switch *s) { power_switch_ = s; }
 
@@ -72,6 +79,12 @@ class JuraZ2 : public uart::UARTDevice {
 
   void loop() {
     uint32_t now = millis();
+
+    if (heating_ && static_cast<uint32_t>(now - last_heater_change_ms_) > 15000) {
+      heating_ = false;
+      if (heating_sensor_ != nullptr) heating_sensor_->publish_state(false);
+      this->publish_status_();
+    }
 
     for (size_t count = 0; count < 128 && available(); ++count) {
       uint8_t raw = read();
@@ -228,6 +241,31 @@ class JuraZ2 : public uart::UARTDevice {
     return value[0] == 't' || value[0] == 'T';
   }
 
+  static bool hz_field_(const std::string &raw, size_t index, std::string &out) {
+    size_t start = 0;
+    for (size_t i = 0; i < index; ++i) {
+      const size_t comma = raw.find(',', start);
+      if (comma == std::string::npos) return false;
+      start = comma + 1;
+    }
+    const size_t comma = raw.find(',', start);
+    const size_t end = comma == std::string::npos ? raw.size() : comma;
+    if (end <= start) return false;
+    out = raw.substr(start, end - start);
+    return true;
+  }
+
+  static bool valid_hex_value_(const std::string &value) {
+    if (value.empty()) return false;
+    for (const char c : value) {
+      if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') ||
+            (c >= 'A' && c <= 'F'))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   void finish_(bool success, const char *reason) {
     if (success && active_kind_ == Kind::STATUS) {
       success = valid_hex_payload_(response_, "ic:", 7);
@@ -239,7 +277,7 @@ class JuraZ2 : public uart::UARTDevice {
 
     if (!success) {
       if (active_kind_ == Kind::POWER_STATE) {
-        // HZ ist auf der Z2 auch bei ausgeschalteter Maschine lesbar.
+        // HZ ist auf der Z5 auch bei ausgeschalteter Maschine lesbar.
         // Nicht alle 2 s einen Warnhinweis spammen; der Rohzustand zeigt es an.
         if (state_raw_ != nullptr) state_raw_->publish_state("keine Antwort");
         ESP_LOGD(TAG, "HZ keine Antwort (%s)", reason);
@@ -325,12 +363,16 @@ class JuraZ2 : public uart::UARTDevice {
       this->publish_event_(powered ? "Power: AN" : "Power: AUS");
     }
     powered_ = powered;
+    if (!powered_ && heating_) {
+      heating_ = false;
+      if (heating_sensor_ != nullptr) heating_sensor_->publish_state(false);
+    }
     this->publish_power_switch_();
     this->publish_status_();
   }
 
   void publish_status_() {
-    std::string st = powered_ ? "Bereit" : "Aus";
+    std::string st = powered_ ? (heating_ ? "Heizt" : "Bereit") : "Aus";
     if (tray_missing_) {
       st = "Auffangschale fehlt oder voll";
     } else if (tank_missing_) {
@@ -341,16 +383,62 @@ class JuraZ2 : public uart::UARTDevice {
     publish_text_(status_, st);
   }
 
+  void mark_heater_change_() {
+    last_heater_change_ms_ = millis();
+    if (!heating_) {
+      heating_ = true;
+      if (heating_sensor_ != nullptr) heating_sensor_->publish_state(true);
+      this->publish_status_();
+    }
+  }
+
   void handle_power_state_() {
     const std::string raw = response_.substr(3);
-    const size_t comma = raw.find(',');
-    const std::string field = comma == std::string::npos ? raw : raw.substr(0, comma);
-    if (state_raw_ != nullptr) state_raw_->publish_state(field);
-    const unsigned long value = std::strtoul(field.c_str(), nullptr, 2);
+    std::string f0;
+    std::string f4;
+    std::string f5;
+    std::string f7;
+    if (!hz_field_(raw, 0, f0)) return;
+    const bool have_f4 = hz_field_(raw, 4, f4) && valid_hex_value_(f4);
+    const bool have_f5 = hz_field_(raw, 5, f5) && valid_hex_value_(f5);
+    const bool have_f7 = hz_field_(raw, 7, f7) && valid_hex_value_(f7);
+
+    if (state_raw_ != nullptr) state_raw_->publish_state(f0);
+    const unsigned long value = std::strtoul(f0.c_str(), nullptr, 2);
     const uint16_t state = static_cast<uint16_t>(value & 0x0FFFu);
 
-    // HZ-Bit 6 ist auf der Z2 im Standby/Aus gesetzt, im Betrieb nicht.
-    const bool on = (state & 0x0040u) == 0;
+    // f7-Bit0 ist auf der Z5 das Power-Bit: aus = 0x42, an = 0x41/0x43.
+    // f7-Bit1 signalisiert die Spül-/Pflegeanforderung.
+    const unsigned long state7 = have_f7 ? std::strtoul(f7.c_str(), nullptr, 16) : 0;
+    const bool on = have_f7 ? ((state7 & 0x0001u) != 0)
+                            : ((state & 0x0040u) == 0);
+
+    if (have_f4) {
+      const float v = static_cast<float>(std::strtoul(f4.c_str(), nullptr, 16));
+      if (coffee_heater_ != nullptr) coffee_heater_->publish_state(v);
+      if (on && have_coffee_heater_ && std::fabs(v - last_coffee_heater_) >= 1.0f) {
+        this->mark_heater_change_();
+      }
+      last_coffee_heater_ = v;
+      have_coffee_heater_ = true;
+    }
+    if (have_f5) {
+      const float v = static_cast<float>(std::strtoul(f5.c_str(), nullptr, 16));
+      if (milk_heater_ != nullptr) milk_heater_->publish_state(v);
+      if (on && have_milk_heater_ && std::fabs(v - last_milk_heater_) >= 1.0f) {
+        this->mark_heater_change_();
+      }
+      last_milk_heater_ = v;
+      have_milk_heater_ = true;
+    }
+
+    if (hz_fields_ != nullptr) {
+      char buf[64];
+      std::snprintf(buf, sizeof(buf), "0=%s 4=%s 5=%s 7=%s", f0.c_str(),
+                    have_f4 ? f4.c_str() : "-", have_f5 ? f5.c_str() : "-",
+                    have_f7 ? f7.c_str() : "-");
+      hz_fields_->publish_state(buf);
+    }
 
     if (power_command_active_) {
       const uint32_t age = millis() - power_command_ms_;
@@ -368,7 +456,8 @@ class JuraZ2 : public uart::UARTDevice {
     }
 
     machine_state_ = state;
-    ESP_LOGI(TAG, "HZ Zustand 0x%03X (%s)", machine_state_, on ? "an" : "aus");
+    ESP_LOGI(TAG, "HZ Zustand f0=0x%03X f7=0x%02lX (%s)", machine_state_,
+             state7, on ? "an" : "aus");
     this->apply_power_state_(on);
   }
 
@@ -378,7 +467,7 @@ class JuraZ2 : public uart::UARTDevice {
     const uint8_t b = static_cast<uint8_t>(
         std::strtol(response_.substr(5, 2).c_str(), nullptr, 16));
 
-    // Neuere Modelle (u. a. Z2) liefern ein drittes Eingangsbyte C,
+    // Die Z5 liefert ein drittes Eingangsbyte C,
     // das bisher nicht ausgewertet wurde.
     const std::string payload = response_.substr(3);
     const bool has_c = payload.size() >= 6;
@@ -431,7 +520,17 @@ class JuraZ2 : public uart::UARTDevice {
   text_sensor::TextSensor *state_raw_{nullptr};
   text_sensor::TextSensor *firmware_{nullptr};
   text_sensor::TextSensor *ic_bits_{nullptr};
+  text_sensor::TextSensor *hz_fields_{nullptr};
   text_sensor::TextSensor *event_{nullptr};
+  sensor::Sensor *coffee_heater_{nullptr};
+  sensor::Sensor *milk_heater_{nullptr};
+  binary_sensor::BinarySensor *heating_sensor_{nullptr};
+  bool have_coffee_heater_{false};
+  bool have_milk_heater_{false};
+  float last_coffee_heater_{0};
+  float last_milk_heater_{0};
+  bool heating_{false};
+  uint32_t last_heater_change_ms_{0};
 
   State state_{State::IDLE};
   Kind active_kind_{Kind::ACTION};
@@ -469,7 +568,7 @@ class JuraZ2 : public uart::UARTDevice {
   bool ic_bits_initialized_{false};
 };
 
-}  // namespace jura_z2
+}  // namespace jura_z5
 }  // namespace esphome
 
-esphome::jura_z2::JuraZ2 *g_jura = nullptr;
+esphome::jura_z5::JuraZ5 *g_jura = nullptr;
