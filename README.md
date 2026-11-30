@@ -2,7 +2,7 @@
 
 Diese Version baut auf [Henrik-Aalto/esphome-jura-component](https://github.com/Henrik-Aalto/esphome-jura-component) auf (ursprünglich von [ryanalden](https://github.com/ryanalden/esphome-jura-component)) und ist auf die **Jura Z5** mit ESP8266/D1 mini zugeschnitten.
 
-> **Hinweis:** Dies ist die ältere Vollversion. Der aktuelle, schlankere Stand liegt im Branch `z5-basic`. Die `FA`-Codes für Bezüge und Pflege sind für die Z5 nicht bestätigt und stammen aus der bisherigen Konfiguration.
+> **Warnung:** Dies ist die ältere Vollversion mit unbestätigten `FA`-Pflegebefehlen. Auf der Z5 sind `FA:0C`, `FA:0D` und `FA:0E` **Menü-/Drehradbefehle**; blindes Senden kann z. B. den Filterwechsel auslösen. Der aktuelle, sichere Stand liegt im Branch `z5-basic`.
 
 ## Funktionen
 
