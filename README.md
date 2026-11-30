@@ -2,29 +2,26 @@
 
 Diese Version baut auf [Henrik-Aalto/esphome-jura-component](https://github.com/Henrik-Aalto/esphome-jura-component) auf (ursprünglich von [ryanalden/esphome-jura-component](https://github.com/ryanalden/esphome-jura-component)) und ist auf die **Jura Z5** mit ESP8266/D1 mini zugeschnitten.
 
-Die Basisversion konzentriert sich auf Ein/Aus, getrennte Pflegeprogramme, Autospülen-Schalter und ein zuschaltbares Log. Bezugs-Buttons und Zähler sind bewusst **nicht** enthalten.
+Die Basisversion konzentriert sich auf Ein/Aus, eine bedarfsgesteuerte Spültaste und Diagnose. Pflegeprogramme werden **nicht** über geratene `FA`-Codes ausgelöst.
 
 ## Funktionen
 
 - Ein/Aus über Home Assistant (`AN:01` / `AN:02`)
 - **Echter Powerstatus** über das `HZ:`-Feld-0-Muster (Polling alle 2 s) statt optimistischem Schalter
 - Heizdiagnose: Rohwerte der Kaffee-/Milchheizung und Trend-Binärsensor „Jura Heizt“
-- Fünf getrennte Pflegeprogramme: Spülen, Milchsystem spülen, Ausschaltspülung, Reinigen, Entkalken
+- Eine Spültaste (Wartungstaste `FA:02`), nur aktiv wenn die Maschine eine Spülung anfordert
+- Binärsensor „Spülung nötig“ für Automatisierungen
 - Status: Auffangschale, Wassertank, Spül-/Pflegeanforderung, Heizt, Bereit
-- WebUI mit Power, Pflege-Buttons, Autospülen-Schaltern, Diagnose, Live-Log (zuschaltbar) und freier Kommandozeile
-- Autospülen beim Ausschalten getrennt für links (Kaffeeauslauf) und Mitte (Milchsystem) schaltbar
+- WebUI mit Power, Spültaste, Diagnose, Live-Log (zuschaltbar) und freier Kommandozeile
 - Keine Zähler und keine Bezugs-Buttons in dieser Basisversion
 
-## Autospülen beim Ausschalten
+## Spülen
 
-Vor `AN:02` werden die ausgewählten Spülungen in die Befehlswarteschlange gelegt:
+Auf der Z5 gibt es nur **eine** Wartungstaste. Die Maschine entscheidet anhand der zuletzt genutzten Ausläufe, ob links (Kaffee) oder Mitte (Milchsystem) gespült wird. Nach einem Milchbezug fordert sie die Cappuccino-Spülung an; nach dem Einschalten die Startspülung.
 
-| Schalter | Default | Befehl | Auslauf |
-| --- | --- | --- | --- |
-| Autospülen links | **aus** | `FA:02` | linker Kaffeeauslauf |
-| Autospülen Mitte | **an** | `FA:0C` | Milchsystem / Mitte |
+Die WebUI zeigt die Spültaste deshalb nur aktiv, wenn `IC`-Bit `B4` eine Spülung anfordert und die Maschine nicht heizt. Der Befehl ist `FA:02` (Wartungstaste). Beim Ausschalten spült die Z5 automatisch; `AN:02` genügt.
 
-Links ist absichtlich standardmäßig aus: Steht ein Glas unter dem linken Auslauf, kann die Spülung spritzen. Wenn links gespült werden soll, vorher ein Glas unterstellen und den Schalter im WebUI einschalten. Die Mitte ist standardmäßig an, weil dort nichts im Weg steht.
+**Wichtig:** `FA:0C`, `FA:0D` und `FA:0E` sind auf der Z5 **Menü-/Drehradbefehle**, keine direkten Pflegefunktionen. `FA:0C` öffnet das Menü, `FA:0D`/`FA:0E` drehen daran. Ein blindes Senden kann z. B. „Filter wechseln“ auslösen.
 
 ## Powerstatus über `HZ:`
 
@@ -50,21 +47,17 @@ Die Rohwerte sind ADC-Werte, **keine** kalibrierten Temperaturen in °C. Für HA
 
 ## Befehle
 
-Die Z5 gehört zur Generation 5 (TOP-tronic) und ist protokollseitig näher an J6/J5 als an neueren Modellen (Z10/F90). Die `FA`-Codes sind **modellabhängig** und für die Z5 noch nicht vollständig bestätigt. Die Defaults sind vorläufig; vor dem ersten Pflege-Test bitte prüfen und bei Bedarf die Substitutions in `jura_z5.yaml` anpassen.
+Die Z5 gehört zur Generation 5 (TOP-tronic) und ist protokollseitig näher an J6/J5 als an neueren Modellen (Z10/F90). Die `FA`-Codes sind **modellabhängig**. Für die Z5 sind aktuell nur diese Befehle im Einsatz:
 
 | Funktion | Substitution | Default | Hinweis |
 | --- | --- | --- | --- |
 | Einschalten | `cmd_power_on` | `AN:01` | Weckwirkung aus dem Standby noch nicht bestätigt |
-| Ausschalten | `cmd_power_off` | `AN:02` | ohne Spülen; `FA:01` = aus inkl. Spülen |
-| Spülen | `cmd_rinse` | `FA:02` | J5: Spülen; Z5 unbestätigt |
-| Milchsystem spülen | `cmd_milk_rinse` | `FA:0C` | J5: Pflege; Z5 unbestätigt |
-| Ausschaltspülung | `cmd_off_rinse` | `FA:0E` | J6: Menü; Z5 unbestätigt |
-| Reinigen | `cmd_clean` | `FA:0D` | J6: Menü; Z5 unbestätigt |
-| Entkalken | `cmd_descale` | `FA:1F` | Z5 unbestätigt |
+| Ausschalten | `cmd_power_off` | `AN:02` | Z5 spült beim Ausschalten automatisch |
+| Spülen | `cmd_rinse` | `FA:02` | Wartungstaste; spült die angeforderte Seite |
 
 Auf der Z5 verlangt die Maschine nach dem Einschalten zuerst eine **Startspülung** (Kaffeeauslauf). Die **Cappuccino-Spülung** wird erst nach einem Milchbezug angefordert. Ein automatisches Milchspülen direkt beim Einschalten ist daher nicht belegt.
 
-Für eigene Tests gibt es die Text-Entity **„Jura Kommando“**: Befehl eingeben (z. B. `FA:09`), wird direkt gesendet. Alternativ in den Substitutions ändern und neu flashen.
+Für eigene Tests gibt es die Text-Entity **„Jura Kommando“**: Befehl eingeben (z. B. `HZ:`), wird direkt gesendet. Unbekannte `FA`-Codes können unerwünschte Menüaktionen auslösen.
 
 ## Hardware
 
@@ -102,8 +95,7 @@ Die Seite zeigt:
 
 - Power-Schalter und Status (Heizt / Bereit / Aus / Schale / Tank / Spülen)
 - Heiz-Rohwerte und `Jura Heizt`
-- Autospülen-Schalter für links und Mitte
-- Fünf Pflege-Buttons
+- Spültaste, nur aktiv bei Anforderung und wenn nicht geheizt wird
 - Diagnose (`IC`-Bits, HZ-Felder, Firmware, HZ-Rohzustand, Ereignisse)
 - Live-Log, das per Schalter wirklich gestartet/gestoppt wird
 - Freies Kommandofeld
@@ -126,9 +118,8 @@ Nicht ausgewertet, weil nicht bestätigt: `A`-Bit2, `B`-Bit3, `B`-Bit6, `C`. `B`
 - Der Powerstatus über HZ-Feld 0 ist an der Z5 für Standby, Bereitschaft und „Spülung nötig“ beobachtet; ein sauberer Aus-Test nach dem Flashen steht noch aus.
 - Die Heiz-Rohwerte sind ADC-Werte, keine °C; die Skalierung ist nicht vermessen.
 - Ohne HZ-Antwort bleibt der Schalter beim zuletzt gesendeten Zustand.
-- Die `FA`-Codes für Pflegeprogramme können je nach Z5-Firmware/Modell abweichen.
-- Ein automatisches Milchspülen direkt beim Einschalten ist auf der Z5 nicht belegt.
-- `FA:0E` ist nicht eindeutig belegt.
+- Pflegeprogramme werden nicht über geratene `FA`-Codes ausgelöst; die Z5-Menünavigation ist nicht implementiert.
+- Ein erzwungenes Milchspülen ohne Anforderung ist nicht implementiert. Die Wartungstaste spült die von der Maschine angeforderte Seite.
 - Keine Zähler und keine Bezugs-Buttons in dieser Basisversion.
 
 ## Legacy: Jura Impressa J6

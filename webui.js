@@ -4,6 +4,8 @@
   let cssText = "";
   const store = new Map();
   let powerOn = false;
+  let rinseNeeded = false;
+  let heating = false;
 
   const ICONS = {
     logo: '<path d="M5 8h11v5a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V8Z"/><path d="M16 9h2.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 4c0-1 .8-1 .8-2M12 4c0-1 .8-1 .8-2M16 4c0-1 .8-1 .8-2"/>',
@@ -18,11 +20,7 @@
   };
 
   const CARE = [
-    { label: "Spülen", icon: "rinse", entity: "button/Spülen" },
-    { label: "Milchsystem spülen", icon: "milk", entity: "button/Milchsystem spülen" },
-    { label: "Ausschaltspülung", icon: "wateroff", entity: "button/Ausschaltspülung" },
-    { label: "Reinigen", icon: "clean", entity: "button/Reinigen" },
-    { label: "Entkalken", icon: "descale", entity: "button/Entkalken" },
+    { label: "Spülen", icon: "rinse", entity: "button/Spülen", needsRinse: true },
   ];
 
   function icon(name) {
@@ -105,6 +103,18 @@
     const button = document.getElementById("jura-power");
     if (!button) return;
     button.classList.toggle("is-on", on);
+    applyRinseState();
+  }
+
+  function applyRinseState() {
+    const enabled = powerOn && rinseNeeded && !heating;
+    document.querySelectorAll("[data-needs-rinse]").forEach((el) => {
+      el.disabled = !enabled;
+      el.classList.toggle("is-ready", enabled);
+    });
+    document.querySelectorAll("[data-rinse-sub]").forEach((el) => {
+      el.textContent = enabled ? "angefordert" : "nicht nötig";
+    });
   }
 
   function updateNotice(value) {
@@ -149,40 +159,34 @@
     });
     if (id === "switch/Kaffeeautomat") setPower(data.state === "ON");
     if (id === "text_sensor/Jura Status") updateNotice(value);
-    const toggle = document.querySelector('[data-switch="' + id + '"]');
-    if (toggle) toggle.classList.toggle("is-on", data.state === "ON");
-    document.querySelectorAll("[data-switch-state]").forEach((el) => {
-      if (el.getAttribute("data-switch-state") === id) {
-        el.textContent = data.state === "ON" ? "An" : "Aus";
-      }
-    });
+    if (id === "binary_sensor/Spülung nötig") {
+      rinseNeeded = data.state === "ON";
+      applyRinseState();
+    }
+    if (id === "binary_sensor/Jura Heizt") {
+      heating = data.state === "ON";
+      applyRinseState();
+    }
   }
 
   function careButton(item) {
+    const rinse = item.needsRinse
+      ? ' data-needs-rinse="1" disabled'
+      : "";
+    const sub = item.needsRinse
+      ? '<span class="jura-sub" data-rinse-sub>nicht nötig</span>'
+      : '<span class="jura-sub">Auslösen</span>';
     return (
-      '<button type="button" class="jura-action" data-entity="' + item.entity + '" data-action="press">' +
+      '<button type="button" class="jura-action" data-entity="' + item.entity + '" data-action="press"' + rinse + '>' +
       '<span class="jura-icon">' + icon(item.icon) + "</span>" +
       '<span class="jura-name">' + item.label + "</span>" +
-      '<span class="jura-sub">Auslösen</span>' +
-      "</button>"
-    );
-  }
-
-  function autoSwitch(name, iconName) {
-    return (
-      '<button type="button" class="jura-action jura-auto" data-switch="switch/' + name + '">' +
-      '<span class="jura-icon">' + icon(iconName) + "</span>" +
-      '<span class="jura-name">' + name + "</span>" +
-      '<span class="jura-sub" data-switch-state="switch/' + name + '">–</span>' +
+      sub +
       "</button>"
     );
   }
 
   function buildDashboard() {
     const care = CARE.map(careButton).join("");
-    const auto =
-      autoSwitch("Autospülen links", "rinse") +
-      autoSwitch("Autospülen Mitte", "milk");
     const html =
       '<div id="jura-dash" class="jura-shell">' +
       '<header class="jura-hero">' +
@@ -207,11 +211,7 @@
       '<span class="jura-notice-dot"></span><span id="jura-notice-text">–</span>' +
       "</div>" +
       '<section class="jura-panel">' +
-      '<div class="jura-panel-head"><h2>' + icon("rinse") + "Automatik</h2><span class=\"jura-hint\">Spülen beim Ausschalten</span></div>" +
-      '<div class="jura-card-grid jura-care">' + auto + "</div>" +
-      "</section>" +
-      '<section class="jura-panel">' +
-      '<div class="jura-panel-head"><h2>' + icon("clean") + "Pflege</h2><span class=\"jura-hint\">Einzeln auslösen</span></div>" +
+      '<div class="jura-panel-head"><h2>' + icon("rinse") + 'Spülen</h2><span class="jura-hint">Nur wenn die Maschine es anfordert</span></div>' +
       '<div class="jura-card-grid jura-care">' + care + "</div>" +
       "</section>" +
       '<section class="jura-panel jura-diag-panel">' +

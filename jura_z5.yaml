@@ -5,14 +5,10 @@ substitutions:
   jura_tx_pin: GPIO14
   jura_rx_pin: GPIO2
 
-  # Z5 (Generation 5): FA-Codes sind noch nicht vollstaendig bestaetigt.
-  cmd_power_on: "AN:01"       # Weckwirkung aus Standby unbest.
-  cmd_power_off: "AN:02"      # aus ohne Spuelen; FA:01 = aus inkl. Spuelen
-  cmd_rinse: "FA:02"          # J5: Spuelen; Z5 unbest.
-  cmd_milk_rinse: "FA:0C"     # J5: Pflege; Z5 unbest.
-  cmd_off_rinse: "FA:0E"      # J6: Menue; Z5 unbest.
-  cmd_clean: "FA:0D"          # J6: Menue; Z5 unbest.
-  cmd_descale: "FA:1F"        # Z5 unbest.
+  # Befehle: modellabhängig. Bei Bedarf hier anpassen.
+  cmd_power_on: "AN:01"
+  cmd_power_off: "AN:02"      # aus; die Z5 spült dabei automatisch
+  cmd_rinse: "FA:02"          # Wartungstaste: spült die angeforderte Seite
 
 esphome:
   name: ${devicename}
@@ -36,6 +32,7 @@ esphome:
           g_jura->set_coffee_heater_sensor(id(jura_coffee_heater));
           g_jura->set_milk_heater_sensor(id(jura_milk_heater));
           g_jura->set_heating_sensor(id(jura_heating));
+          g_jura->set_rinse_sensor(id(jura_rinse_needed));
           g_jura->set_power_switch(id(jura_on_off_switch));
           g_jura->queue_firmware_read();
 
@@ -176,6 +173,11 @@ binary_sensor:
     name: "Jura Heizt"
     icon: "mdi:fire"
 
+  - platform: template
+    id: jura_rinse_needed
+    name: "Spülung nötig"
+    icon: "mdi:water-alert"
+
 switch:
   - platform: template
     name: "Kaffeeautomat"
@@ -192,29 +194,9 @@ switch:
     turn_off_action:
       - lambda: |-
           if (g_jura != nullptr) {
-            if (id(auto_rinse_left).state) {
-              g_jura->queue_command("${cmd_rinse}");
-            }
-            if (id(auto_rinse_middle).state) {
-              g_jura->queue_command("${cmd_milk_rinse}");
-            }
             g_jura->set_powered(false);
             g_jura->queue_command("${cmd_power_off}");
           }
-
-  - platform: template
-    name: "Autospülen links"
-    id: auto_rinse_left
-    icon: "mdi:water-sync"
-    optimistic: true
-    restore_mode: RESTORE_DEFAULT_OFF
-
-  - platform: template
-    name: "Autospülen Mitte"
-    id: auto_rinse_middle
-    icon: "mdi:cup-water"
-    optimistic: true
-    restore_mode: RESTORE_DEFAULT_ON
 
 button:
   - platform: template
@@ -222,35 +204,9 @@ button:
     icon: "mdi:water-sync"
     on_press:
       - lambda: |-
-          if (g_jura != nullptr) g_jura->queue_command("${cmd_rinse}");
-
-  - platform: template
-    name: "Milchsystem spülen"
-    icon: "mdi:cup-water"
-    on_press:
-      - lambda: |-
-          if (g_jura != nullptr) g_jura->queue_command("${cmd_milk_rinse}");
-
-  - platform: template
-    name: "Ausschaltspülung"
-    icon: "mdi:water-off"
-    on_press:
-      - lambda: |-
-          if (g_jura != nullptr) g_jura->queue_command("${cmd_off_rinse}");
-
-  - platform: template
-    name: "Reinigen"
-    icon: "mdi:auto-fix"
-    on_press:
-      - lambda: |-
-          if (g_jura != nullptr) g_jura->queue_command("${cmd_clean}");
-
-  - platform: template
-    name: "Entkalken"
-    icon: "mdi:water-boiler"
-    on_press:
-      - lambda: |-
-          if (g_jura != nullptr) g_jura->queue_command("${cmd_descale}");
+          if (g_jura != nullptr && g_jura->rinse_request()) {
+            g_jura->queue_command("${cmd_rinse}");
+          }
 
   - platform: template
     name: "Firmware lesen"

@@ -34,6 +34,7 @@ class JuraZ5 : public uart::UARTDevice {
   void set_coffee_heater_sensor(sensor::Sensor *s) { coffee_heater_ = s; }
   void set_milk_heater_sensor(sensor::Sensor *s) { milk_heater_ = s; }
   void set_heating_sensor(binary_sensor::BinarySensor *s) { heating_sensor_ = s; }
+  void set_rinse_sensor(binary_sensor::BinarySensor *s) { rinse_sensor_ = s; }
 
   void set_power_switch(switch_::Switch *s) { power_switch_ = s; }
 
@@ -45,6 +46,8 @@ class JuraZ5 : public uart::UARTDevice {
   }
 
   void set_event_sensor(text_sensor::TextSensor *s) { event_ = s; }
+
+  bool rinse_request() const { return rinse_request_; }
 
   bool queue_command(const std::string &command) {
     if (command.empty() || command.size() > 32 ||
@@ -490,6 +493,7 @@ class JuraZ5 : public uart::UARTDevice {
     tray_missing_ = ((a >> 4) & 1u) != 0;
     tank_missing_ = ((b >> 5) & 1u) != 0;
     rinse_request_ = ((b >> 4) & 1u) != 0;
+    if (rinse_sensor_ != nullptr) rinse_sensor_->publish_state(rinse_request_);
 
     if (changed) {
       char abits[9];
@@ -526,6 +530,7 @@ class JuraZ5 : public uart::UARTDevice {
   sensor::Sensor *coffee_heater_{nullptr};
   sensor::Sensor *milk_heater_{nullptr};
   binary_sensor::BinarySensor *heating_sensor_{nullptr};
+  binary_sensor::BinarySensor *rinse_sensor_{nullptr};
   bool have_coffee_heater_{false};
   bool have_milk_heater_{false};
   float last_coffee_heater_{0};
